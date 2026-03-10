@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <title>Училищен Магазин - Работеща Версия</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; margin: 0; padding: 20px; text-align: center; }
+        .screen { display: none; }
+        .active { display: block; }
+        
+        /* Меню */
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 600px; margin: 20px auto; }
+        .btn-big { padding: 30px; font-size: 1.5rem; cursor: pointer; border: none; border-radius: 15px; color: white; font-weight: bold; }
+        .c-fl { background: #e91e63; } .c-fd { background: #4caf50; }
+        .c-cl { background: #2196f3; } .c-cs { background: #9c27b0; }
+
+        /* Магазин */
+        .shop-layout { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-top: 20px; }
+        .shelf { border: 3px solid #ccc; background: white; padding: 20px; border-radius: 20px; min-width: 300px; max-width: 800px; display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; }
+        .receipt { border: 1px solid #000; background: #fff; padding: 20px; width: 250px; min-height: 400px; text-align: left; font-family: monospace; }
+        
+        /* Карта Продукт */
+        .product-card { border: 1px solid #eee; padding: 10px; width: 120px; text-align: center; cursor: pointer; border-radius: 10px; transition: 0.2s; }
+        .product-card:hover { background: #f0f0f0; }
+        .product-card img { width: 80px; height: 80px; object-fit: contain; }
+
+        /* Учителски панел */
+        .admin-panel { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 0 20px rgba(0,0,0,0.1); max-width: 900px; margin: auto; text-align: left; }
+        .admin-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .admin-table th, .admin-table td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        .admin-table input { width: 90%; padding: 5px; }
+
+        .strikethrough { text-decoration: line-through; color: #aaa; }
+    </style>
+</head>
+<body>
+
+    <div id="scr-start" class="screen active">
+        <h1>🏬 Избери Магазин</h1>
+        <div class="btn-grid">
+            <button class="btn-big c-fl" onclick="chooseStore('flowers')">Цветя</button>
+            <button class="btn-big c-fd" onclick="chooseStore('food')">Храни</button>
+            <button class="btn-big c-cl" onclick="chooseStore('clothes')">Дрехи</button>
+            <button class="btn-big c-cs" onclick="chooseStore('cosmetics')">Козметика</button>
+        </div>
+        <button onclick="nav('scr-admin')" style="margin-top:50px; padding:15px; cursor:pointer;">⚙️ Учителски панел</button>
+    </div>
+
+    <div id="scr-mode" class="screen">
+        <h2>Как ще играеш?</h2>
+        <div class="btn-grid">
+            <button class="btn-big" style="background:#009688" onclick="startPlay('free')">Свободно пазаруване</button>
+            <button class="btn-big" style="background:#ff9800" onclick="startPlay('mission')">Мисия списък</button>
+        </div>
+        <button onclick="nav('scr-start')">Назад</button>
+    </div>
+
+    <div id="scr-shop" class="screen">
+        <div class="shop-layout">
+            <div id="mission-box" style="display:none; background:#fff9c4; padding:20px; border-radius:15px; width:150px; text-align:left;">
+                <strong>📋 Списък:</strong>
+                <ul id="mission-list"></ul>
+            </div>
+            
+            <div id="shelf" class="shelf"></div>
+
+            <div class="receipt">
+                <h3 style="text-align:center;">КАСОВ БОН</h3>
+                <div id="cart-list" style="min-height:200px; border-top:1px dashed #000; padding-top:10px;"></div>
+                <div style="border-top:1px dashed #000; padding-top:10px;">
+                    <strong>ОБЩО:</strong> <input type="number" id="user-total" style="width:80px; font-size:1.2rem;"> €
+                    <button onclick="goCash()" style="width:100%; padding:10px; margin-top:10px; background:#4caf50; color:white; border:none; cursor:pointer;">КЪМ КАСАТА</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="scr-cash" class="screen">
+        <h2>💶 Каса</h2>
+        <div id="money-area" style="margin-bottom:20px;"></div>
+        <p style="font-size:1.5rem;">Ти даде: <strong id="val-given" style="color:blue;">0.00</strong> €</p>
+        <div style="background:white; padding:20px; display:inline-block; border-radius:15px;">
+            Ресто: <input type="number" id="user-change" style="width:100px; font-size:1.5rem;"> €
+            <button onclick="checkFinal()" style="padding:10px 20px; background:#4caf50; color:white; border:none; cursor:pointer;">ПРОВЕРИ</button>
+        </div>
+        <h2 id="feedback"></h2>
+        <button id="btn-next" style="display:none; padding:15px; background:#2196f3; color:white; border:none; cursor:pointer;" onclick="location.reload()">СЛЕДВАЩ КЛИЕНТ</button>
+    </div>
+
+    <div id="scr-admin" class="screen">
+        <div class="admin-panel">
+            <button onclick="nav('scr-start')">⬅ Назад</button>
+            <h2>Учителски панел - Склад</h2>
+            
+            <div style="background:#f9f9f9; padding:20px; border-radius:10px;">
+                <h3>Добави продукт</h3>
+                <select id="a-cat"><option value="flowers">Цветя</option><option value="food">Храни</option><option value="clothes">Дрехи</option><option value="cosmetics">Козметика</option></select>
+                <input type="text" id="a-name" placeholder="Име">
+                <input type="number" id="a-price" placeholder="Цена">
+                <input type="file" id="a-img">
+                <button onclick="addItem()" style="padding:10px; background:#2196f3; color:white; border:none;">ЗАПАЗИ</button>
+            </div>
+
+            <table class="admin-table">
+                <thead>
+                    <tr><th>Снимка</th><th>Име</th><th>Цена €</th><th>Действие</th></tr>
+                </thead>
+                <tbody id="admin-inventory"></tbody>
+            </table>
+            
+            <hr>
+            <h3>Добави Пари</h3>
+            <input type="number" id="a-mval" placeholder="Стойност">
+            <input type="file" id="a-mimg">
+            <button onclick="addMoney()" style="padding:10px; background:#ff9800; color:white; border:none;">ЗАПАЗИ ПАРИ</button>
+            <div id="admin-money"></div>
+            
+            <button onclick="if(confirm('Изтриване на всичко?')){localStorage.clear(); location.reload();}" style="color:red; margin-top:50px;">ИЗТРИЙ ВСИЧКО</button>
+        </div>
+    </div>
+
+    <script>
+        let db = JSON.parse(localStorage.getItem('shop_classic')) || { items: [], cash: [] };
+        let cart = [], mission = [], total = 0, given = 0, store = '', mode = '';
+
+        function nav(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(id === 'scr-admin') drawAdmin();
+        }
+
+        function chooseStore(c) { store = c; nav('scr-mode'); }
+
+        function startPlay(m) {
+            mode = m; cart = []; total = 0;
+            document.getElementById('cart-list').innerHTML = "";
+            document.getElementById('feedback').innerText = "";
+            document.getElementById('btn-next').style.display = 'none';
+
+            if(mode === 'mission') {
+                let list = db.items.filter(x => x.cat === store);
+                if(list.length < 1) { alert("Складът е празен!"); return nav('scr-admin'); }
+                mission = list.sort(() => 0.5 - Math.random()).slice(0, 3);
+                document.getElementById('mission-box').style.display = 'block';
+                drawMission();
+            } else { document.getElementById('mission-box').style.display = 'none'; }
+            
+            drawShelf(); nav('scr-shop');
+        }
+
+        function drawShelf() {
+            let list = db.items.filter(x => x.cat === store);
+            document.getElementById('shelf').innerHTML = list.map(p => `
+                <div class="product-card" onclick="buy('${p.n}', ${p.p})">
+                    <img src="${p.img}"><br><strong>${p.n}</strong><br>${p.p.toFixed(2)}€
+                </div>`).join('');
+        }
+
+        function buy(n, p) {
+            cart.push({n, p}); total += p;
+            document.getElementById('cart-list').innerHTML += `<div>${n} - ${p.toFixed(2)}€</div>`;
+            if(mode === 'mission') drawMission();
+        }
+
+        function drawMission() {
+            document.getElementById('mission-list').innerHTML = mission.map(m => `
+                <li class="${cart.some(c => c.n === m.n) ? 'strikethrough' : ''}">${m.n}</li>`).join('');
+        }
+
+        function goCash() {
+            if(!cart.length) return;
+            given = 0; document.getElementById('val-given').innerText = "0.00";
+            document.getElementById('money-area').innerHTML = db.cash.map(m => `
+                <img src="${m.img}" style="height:80px; cursor:pointer; margin:10px;" onclick="pay(${m.v})">`).join('');
+            nav('scr-cash');
+        }
+
+        function pay(v) { given += v; document.getElementById('val-given').innerText = given.toFixed(2); }
+
+        function checkFinal() {
+            let ut = parseFloat(document.getElementById('user-total').value) || 0;
+            let uc = parseFloat(document.getElementById('user-change').value) || 0;
+            let ok = (ut.toFixed(2) == total.toFixed(2) && uc.toFixed(2) == (given - total).toFixed(2));
+            let f = document.getElementById('feedback');
+            f.innerText = ok ? "✅ БРАВО!" : "❌ ГРЕШКА!";
+            f.style.color = ok ? "green" : "red";
+            if(ok) document.getElementById('btn-next').style.display = 'block';
+        }
+
+        // --- ADMIN ---
+        function addItem() {
+            let f = document.getElementById('a-img').files[0], n = document.getElementById('a-name').value, p = parseFloat(document.getElementById('a-price').value), c = document.getElementById('a-cat').value;
+            if(!f || !n || isNaN(p)) return alert("Попълни всичко!");
+            let r = new FileReader();
+            r.onload = (e) => {
+                db.items.push({cat: c, n, p, img: e.target.result});
+                localStorage.setItem('shop_classic', JSON.stringify(db));
+                drawAdmin();
+            };
+            r.readAsDataURL(f);
+        }
+
+        function drawAdmin() {
+            document.getElementById('admin-inventory').innerHTML = db.items.map((p, i) => `
+                <tr>
+                    <td><img src="${p.img}" style="width:40px;"></td>
+                    <td><input type="text" value="${p.n}" onchange="editDB(${i},'n',this.value)"></td>
+                    <td><input type="number" value="${p.p}" onchange="editDB(${i},'p',this.value)"></td>
+                    <td><button onclick="delI(${i})">X</button></td>
+                </tr>`).join('');
+            document.getElementById('admin-money').innerHTML = db.cash.map((m, i) => `
+                <div style="display:inline-block; margin:10px;"><img src="${m.img}" style="width:40px;"><br>${m.v}€ <button onclick="delM(${i})">X</button></div>`).join('');
+        }
+
+        function editDB(i, k, v) { db.items[i][k] = (k==='p') ? parseFloat(v) : v; localStorage.setItem('shop_classic', JSON.stringify(db)); }
+        function delI(i) { db.items.splice(i,1); localStorage.setItem('shop_classic', JSON.stringify(db)); drawAdmin(); }
+        function delM(i) { db.cash.splice(i,1); localStorage.setItem('shop_classic', JSON.stringify(db)); drawAdmin(); }
+        function addMoney() {
+            let f = document.getElementById('a-mimg').files[0], v = parseFloat(document.getElementById('a-mval').value);
+            let r = new FileReader();
+            r.onload = (e) => { db.cash.push({v, img: e.target.result}); localStorage.setItem('shop_classic', JSON.stringify(db)); drawAdmin(); };
+            r.readAsDataURL(f);
+        }
+    </script>
+</body>
+</html>
